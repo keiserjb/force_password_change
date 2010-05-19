@@ -24,7 +24,7 @@ function force_password_change_settings($form_state)
 					'FROM {users} AS u ' .
 					'JOIN {users_roles} AS ur ' .
 					'ON ur.uid = u.uid ' .
-					'WHERE u.force_password_change = 1 AND ur.rid = %d',
+					'WHERE u.force_password_change = 1 AND u.uid > 0 AND ur.rid = %d',
 					$rid
 				)
 			);
@@ -32,7 +32,7 @@ function force_password_change_settings($form_state)
 		elseif($rid == 2)
 		{
 			$user_count = db_result(db_query('SELECT COUNT(uid) FROM {users} WHERE uid > 0'));
-			$pending_count = db_result(db_query('SELECT COUNT(uid) FROM {users} WHERE force_password_change = 1'));
+			$pending_count = db_result(db_query('SELECT COUNT(uid) FROM {users} WHERE force_password_change = 1 AND uid > 0'));
 		}
 		$roles[$rid] = $role . ' (' . t('Users in role: !user_count | Users with pending forced password change: !pending_count | !details', array('!user_count' => $user_count, '!pending_count' => $pending_count, '!details' => l(t('Details'), 'force_password_change/list/' . $rid, array('query' => 'return=settings')))) . ')';
 	}
@@ -332,4 +332,9 @@ function theme_force_password_change_new_role_form($form)
 	$output .= theme('table', $header, $rows);
 	
 	return $output;
+}
+
+function theme_force_password_change_settings($form)
+{
+	return 'ninja';
 }
