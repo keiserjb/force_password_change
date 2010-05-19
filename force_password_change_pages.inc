@@ -303,6 +303,9 @@ function force_password_change_list($rid)
 		$rows[] = $row;
 	}
 	$output .= '<h3>' . t('Users without a pending password change') . '</h3>' . theme('table', $nonpending_header, $rows) . theme('pager', array(), 100, 1);
+	
+	$output .= drupal_get_form('force_password_change_single_role', $rid);
+	
 	if($_GET['return'] == 'settings')
 	{
 		$output .= '<p>' . l(t('Back to settings page'), 'admin/user/force_password_change') . '</p>';
@@ -311,7 +314,74 @@ function force_password_change_list($rid)
 	{
 		$output .= '<p>' . l(t('Back to roles page'), 'admin/user/roles') . '</p>';
 	}
+	
 	return $output;
+}
+
+function force_password_change_single_role($form_state, $rid)
+{
+	$form['force_password_change'] = array
+	(
+		'#type' => 'checkbox',
+		'#title' => t('Force users in this role to change their password'),
+		'#description' => t('Users who are not signed in will be required to change their password immediately upon sign in. Users who are currently signed in will be required to change their password upon their next page click, but after changing their password will be redirected back to the page they were attempting to access.') . '<br />' . t('Note: When you return to this page, this box will be unchecked. This is because this setting is a trigger, not a persistant state.'),
+		'#weight' => -1,
+	);
+	$form['rid'] = array
+	(
+		'#type' => 'value',
+		'#value' => $rid,
+	);
+	$form['submit'] = array
+	(
+		'#type' => 'submit',
+		'#value' => t('Force Password Change'),
+	);
+	return $form;
+}
+
+function force_password_change_single_role_submit($form, &$form_state)
+{
+	$uids = array();
+	$db_uids = db_query
+	(
+		'SELECT uid ' .
+		'FROM {users_roles} ' .
+		'WHERE rid = %d',
+		$form_state['values']['rid']
+	);
+	while($uid = db_fetch_array($db_uids))
+	{
+		$uids[] = $uid['uid'];
+	}
+	$uid_list = implode(', ', $uids);
+	if(strlen($uid_list))
+	{
+		db_query
+		(
+			'UPDATE {users} ' .
+			'SET force_password_change = 1 ' .
+			'WHERE uid IN (%s)',
+			$uid_list
+		);
+		db_query
+		(
+			'UPDATE {force_password_change_users} ' .
+			'SET last_force = %d ' .
+			'WHERE uid IN (%s)',
+			time(),
+			$uid_list
+		);
+	}
+	db_query
+	(
+		'UPDATE {force_password_change_roles} ' .
+		'SET last_force = %d ' .
+		'WHERE rid = %d ',
+		time(),
+		$form_state['values']['rid']
+	);
+	drupal_set_message(t('Users in this role will be required to immediately change their password'));	
 }
 
 function theme_force_password_change_new_role_form($form)
