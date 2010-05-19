@@ -2,6 +2,9 @@
 
 // $Id$
 
+/**
+ * This function creates the settings page. It is a callback function for drupal_get_form()
+ */
 function force_password_change_settings($form_state)
 {
 	$form['first_time_login_password_change'] = array
@@ -69,6 +72,9 @@ function force_password_change_settings($form_state)
 	return $form;
 }
 
+/**
+ * Submit function for the settings form
+ */
 function force_password_change_settings_submit($form, &$form_state)
 {
 	$selected_roles = array();
@@ -153,6 +159,9 @@ function force_password_change_settings_submit($form, &$form_state)
 	}
 }
 
+/**
+ * Details page for a particular role, as it relates to the Force Password Change module
+ */
 function force_password_change_list($rid)
 {
 	$roles = user_roles(TRUE);
@@ -318,6 +327,9 @@ function force_password_change_list($rid)
 	return $output;
 }
 
+/**
+ * Form to force a password change on a single role. Used on the details page
+ */
 function force_password_change_single_role($form_state, $rid)
 {
 	$form['force_password_change'] = array
@@ -340,6 +352,9 @@ function force_password_change_single_role($form_state, $rid)
 	return $form;
 }
 
+/**
+ * Submission function for the form that forces a password change on a single role
+ */
 function force_password_change_single_role_submit($form, &$form_state)
 {
 	$uids = array();
@@ -384,6 +399,10 @@ function force_password_change_single_role_submit($form, &$form_state)
 	drupal_set_message(t('Users in this role will be required to immediately change their password'));	
 }
 
+/**
+ * Theme function that effectively rebuilds the add new role form (Administer -> User management -> Roles)
+ * This function adds a link from each role the force password change details page for that role
+ */
 function theme_force_password_change_new_role_form($form)
 {
 	$header = array(t('Name'), array('data' => t('Operations'), 'colspan' => 3));
@@ -414,6 +433,10 @@ function theme_force_password_change_new_role_form($form)
 	return $output;
 }
 
+/**
+ * Theme function for the settings page. This is used to place the stats for a role beside the checkbox, without having to 
+ * include the stats in the label
+ */
 function theme_force_password_change_settings($form)
 {
 	$path = drupal_get_path('module', 'force_password_change');
