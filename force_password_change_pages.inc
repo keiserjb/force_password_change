@@ -34,7 +34,12 @@ function force_password_change_settings($form_state)
 			$user_count = db_result(db_query('SELECT COUNT(uid) FROM {users} WHERE uid > 0'));
 			$pending_count = db_result(db_query('SELECT COUNT(uid) FROM {users} WHERE force_password_change = 1 AND uid > 0'));
 		}
-		$roles[$rid] = $role . ' (' . t('Users in role: !user_count | Users with pending forced password change: !pending_count | !details', array('!user_count' => $user_count, '!pending_count' => $pending_count, '!details' => l(t('Details'), 'force_password_change/list/' . $rid, array('query' => 'return=settings')))) . ')';
+		$roles[$rid] = $role;
+		$stats[$rid] = array
+		(
+			'user_count' => $user_count,
+			'pending_count' => $pending_count
+		);
 	}
 	$form['roles'] = array
 	(
@@ -42,6 +47,11 @@ function force_password_change_settings($form_state)
 		'#options' => $roles,
 		'#title' => t('Force users in the following roles to change their password'),
 		'#description' => t('Users who are not signed in will be required to change their password immediately upon sign in. Users who are currently signed in will be required to change their password upon their next page click, but after changing their password will be redirected back to the page they were attempting to access.') . '<br />' . t('Note: When you return to this page, no roles will be selected. This is because this setting is a trigger, not a persistant state.'),
+	);
+	$form['stats'] = array
+	(
+		'#type' => 'value',
+		'#value' => $stats,
 	);
 	$form['change_password_url'] = array
 	(
@@ -336,5 +346,17 @@ function theme_force_password_change_new_role_form($form)
 
 function theme_force_password_change_settings($form)
 {
-	return 'ninja';
+	$path = drupal_get_path('module', 'force_password_change');
+	drupal_add_css($path . '/css/force_password_change_settings.css', 'module', 'all', FALSE);
+	$output = drupal_render($form['first_time_login_password_change']);
+	$temp_output .= '<div id="force_password_roles">';
+	foreach(element_children($form['roles']) as $rid)
+	{
+		$temp_output .= drupal_render($form['roles'][$rid]);
+		$temp_output .= '<p>(' . t('Users in role: !user_count | Users with pending forced password change: !pending_count | !details', array('!user_count' => $form['stats']['#value'][$rid]['user_count'], '!pending_count' => $form['stats']['#value'][$rid]['pending_count'], '!details' => l(t('Details'), 'force_password_change/list/' . $rid, array('query' => 'return=settings')))) . ')</p>';
+	}
+	$temp_output .= '</div>';
+	$output .= drupal_render($form['roles']) . $temp_output;
+	return $output . drupal_render($form);
 }
+
