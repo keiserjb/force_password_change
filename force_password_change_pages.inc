@@ -13,6 +13,14 @@ function force_password_change_settings($form_state)
 		'#title' => t('Force password change on first-time login'),
 		'#default_value' => variable_get('first_time_login_password_change', 0),
 	);
+	$form['force_password_change_login_or_init'] = array
+	(
+		'#type' => 'radios',
+		'#title' => t('Check for pending password change'),
+		'#options' => array(0 => t('on every page load'), 1 => t('on login only')),
+		'#default_value' => variable_get('force_password_change_login_or_init', 0),
+		'#description' => t('Select when to check if a user has a pending password change. Checking on every page load adds a little overhead to every page load, but is the most secure method. Checking on login will only check if a change is pending when the user first logs in, but on sites where users may stay logged in for lengthy periods of time, it may be a long time before they are forced to change their password.'),
+	);
 	$all_roles = user_roles(TRUE);
 	foreach($all_roles as $rid => $role)
 	{
@@ -51,6 +59,157 @@ function force_password_change_settings($form_state)
 		'#title' => t('Force users in the following roles to change their password'),
 		'#description' => t('Users who are not signed in will be required to change their password immediately upon sign in. Users who are currently signed in will be required to change their password upon their next page click, but after changing their password will be redirected back to the page they were attempting to access.') . '<br />' . t('Note: When you return to this page, no roles will be selected. This is because this setting is a trigger, not a persistant state.'),
 	);
+	$expiry_data = db_query('SELECT rid, expiry, weight from {force_password_change_expiry} ORDER BY weight ASC, rid ASC');
+	$expiry = array();
+	while($data = db_fetch_array($expiry_data))
+	{
+		$expiry[$data['rid']] = array
+		(
+			'expiry' => $data['expiry'],
+			'weight' => $data['weight'],
+		);
+	}
+	$form['expiry_data'] = array
+	(
+		'#type' => 'value',
+		'#value' => $expiry,
+	);
+	$form['expiry'] = array
+	(
+		'#type' => 'fieldset',
+		'#title' => t('Password Expiry'),
+		'#collapsible' => TRUE,
+	);
+
+	$form['expiry']['header'] = array
+	(
+		'#value' => '<p>' . t('Select the amount of time after which you would like users in a role to be automatically forced to change their password. Any users who do not change their password in this amount of time will be forced to change their password on their next login/page load. If you do not wish passwords to expire for a certain role, leave/set the value for that role to zero.') . '</p>',
+	);
+	$form['expiry']['expire_password'] = array
+	(
+		'#type' => 'checkbox',
+		'#title' => t('Enable password expiration'),
+		'#default_value' => variable_get('expire_password', TRUE),
+		'#description' => t('When this box is checked, passwords will be set to expire according to the rules set out below. If this box is un-checked, password expiry will be disabled, and the password expiry options below will be ignored.'),
+	);
+	$form['expiry']['table'] = array
+	(
+		'#tree' => TRUE,
+		'#theme' => 'force_password_change_expiry',
+	);
+	$time_period = array
+	(
+		'hours',
+		'days',
+		'weeks',
+		'years',
+	);
+	$heaviest_weight = 0;
+	if(count($expiry))
+	{
+		foreach($expiry as $rid => $data)
+		{
+			$form['expiry']['table'][$rid]['role'] = array
+			(
+				'#value' => $roles[$rid],
+			);
+			if($data['expiry'] != '' && $data['expiry'])
+			{
+				$expires = $data['expiry'];
+				$year = 60 * 60 * 24 * 365;
+				if($expires % $year === 0)
+				{
+					$time_period_default = 3;
+					$time_quantity_default = $expires / $year;
+				}
+				else
+				{
+					$week = 60 * 60 * 24 * 7;
+					if($expires % $week === 0)
+					{
+						$time_period_default = 2;
+						$time_quantity_default = $expires / $week;
+					}
+					else
+					{
+						$day = 60 * 60 * 24;
+						if($expires % $day === 0)
+						{
+							$time_period_default = 1;
+							$time_quantity_default = $expires / $day;
+						}
+						else
+						{
+							$hour = 60 * 60;
+							$time_period_default = 0;
+							if($expires % $hour === 0)
+							{
+								$time_quantity_default = $expires / $hour;
+							}
+							else
+							{
+								$time_quantity_default = 0;
+							}
+						}
+					}
+				}
+			}
+			else
+			{
+				$time_period_default = 0;
+				$time_quantity_default = 0;
+			}
+			$form['expiry']['table'][$rid]['time_quantity'] = array
+			(
+				'#type' => 'textfield',
+				'#default_value' => $time_quantity_default,
+			);
+			$form['expiry']['table'][$rid]['time_period'] = array
+			(
+				'#type' => 'select',
+				'#options' => $time_period,
+				'#default_value' => $time_period_default,
+			);
+			$form['expiry']['table'][$rid]['weight'] = array
+			(
+				'#type' => 'weight',
+				'#delta' => count($roles),
+				'#default_value' => ($data['weight'] != '') ? $data['weight'] : 0,
+			);
+			$heaviest_weight = ($data['weight'] != '') ? $data['weight'] : 0;
+		}
+	}
+	foreach($roles as $rid => $r)
+	{
+		if(!isset($form['expiry']['table'][$rid]))
+		{
+			$heaviest_weight++;
+			$form['expiry']['table'][$rid]['role'] = array
+			(
+				'#value' => $r,
+			);
+			$form['expiry']['table'][$rid]['time_quantity'] = array
+			(
+				'#type' => 'textfield',
+				'#default_value' => 0,
+			);
+			$form['expiry']['table'][$rid]['time_period'] = array
+			(
+				'#type' => 'select',
+				'#options' => $time_period,
+			);
+			$form['expiry']['table'][$rid]['weight'] = array
+			(
+				'#type' => 'weight',
+				'#delta' => count($roles),
+				'#default_value' => $heaviest_weight,
+			);
+		}
+	}
+	$form['expiry']['footer'] = array
+	(
+		'#value' => '<p>' . t('Drag and drop the rows to set the priority for password expiry. The roles with the highest priority should be placed at the top of the list. If a user is a member of more than one role, then the time after which their password expires will be determined by whichever of their roles has the highest priority. Any other roles will be ignored. On this note, placing the authenticated user role above any other role will effectively nullify the expiry date for those roles, since all members are authenticated users.') . '</p>',
+	);
 	$form['stats'] = array
 	(
 		'#type' => 'value',
@@ -80,7 +239,7 @@ function force_password_change_settings_submit($form, &$form_state)
 	$selected_roles = array();
 	variable_set('change_password_url', $form_state['values']['change_password_url']);
 	variable_set('first_time_login_password_change', $form_state['values']['first_time_login_password_change']);
-	($form_state['values']['first_time_login_password_change']) ? drupal_set_message(t('New users will be required to change their password on first-time login')) : drupal_set_message(t('New users will not be required to change their pasword on first-time login'));
+	variable_set('force_password_change_login_or_init', $form_state['values']['force_password_change_login_or_init']);
 	foreach($form_state['values']['roles'] as $role)
 	{
 		if($role > 2)
@@ -151,11 +310,48 @@ function force_password_change_settings_submit($form, &$form_state)
 			$list .= '<li>' . $roles[$sr] . '</li>';
 		}
 		$list .= '</ul>';
-		drupal_set_message(t('Users in the following roles will be required to immediately change their password: !list', array('!list' => $list)), 'status');
+		if($form_state['values']['force_password_change_login_or_init'])
+		{
+			drupal_set_message(t('Users in the following roles will be required to change their password on their next login: !list', array('!list' => $list)), 'status');
+		}
+		else
+		{
+			drupal_set_message(t('Users in the following roles will be required to immediately change their password: !list', array('!list' => $list)), 'status');
+		}
 	}
-	else
+	
+	$delete_expiries = array();
+	variable_set('expire_password', $form_state['values']['expire_password']);
+	$add_query = 'INSERT INTO {force_password_change_expiry} (rid, expiry, weight) VALUES ';
+	$add_query2 = '';
+	$arguments = array();
+	foreach($form_state['values']['table'] as $rid => $expiry)
 	{
-		drupal_set_message(t('No roles were selected.'));
+		$multiplier = array(60 * 60, 60 * 60 * 24, 60 * 60 * 24 * 7, 60 * 60 * 24 * 365);
+		$time_period = $expiry['time_quantity'] * $multiplier[$expiry['time_period']];
+		if(isset($form_state['values']['expiry_data'][$rid])) // update
+		{
+			db_query('UPDATE {force_password_change_expiry} SET expiry = %d, weight = %d WHERE rid = %d', $time_period, $expiry['weight'], $rid);
+		}
+		else // create
+		{
+			if(strlen($add_query2))
+			{
+				$add_query2 .= ',';
+			}
+			$add_query2 .= '(%d, %d, %d)';
+			$arguments[] = $rid;
+			$arguments[] = $time_period;
+			$arguments[] = $expiry['weight'];
+		}
+	}
+	if(count($delete_expiries))
+	{
+		db_query('DELETE FROM {force_password_change_expiry} WHERE rid IN (%s)', implode(',', $delete_expiries));
+	}
+	if(strlen($add_query2))
+	{
+		db_query($add_query . $add_query2, $arguments);
 	}
 }
 
@@ -354,6 +550,7 @@ function force_password_change_single_role($form_state, $rid)
 
 /**
  * Submission function for the form that forces a password change on a single role
+
  */
 function force_password_change_single_role_submit($form, &$form_state)
 {
@@ -453,3 +650,24 @@ function theme_force_password_change_settings($form)
 	return $output . drupal_render($form);
 }
 
+/**
+ * Theme function for password expiry on the settings page. This is used add the tabledrag for the expiry data
+ */
+function theme_force_password_change_expiry($form)
+{
+	drupal_add_tabledrag('password_expiry_table', 'order', 'sibling', 'weight-group');
+	$header = array(t('Role'), t('Expire password after:'), t('Weight'));
+	$rows = array();
+	foreach(element_children($form) as $key)
+	{
+		$element = &$form[$key];
+		$element['weight']['#attributes']['class'] = 'weight-group';
+		$row = array();
+		$row[] = drupal_render($element['role']);
+		$row[] = drupal_render($element['time_quantity']) . drupal_render($element['time_period']);
+		$row[] = drupal_render($element['weight']);
+		$rows[] = array('data' => $row, 'class' => 'draggable');
+	}
+	$output = theme('table', $header, $rows, array('id' => 'password_expiry_table'));
+	return $output . drupal_render($form);
+}
