@@ -86,7 +86,7 @@ function force_password_change_settings($form, &$form_state)
 	(
 		'#type' => 'checkbox',
 		'#title' => t('Enable password expiration'),
-		'#default_value' => variable_get('force_password_change_expire_password', TRUE),
+		'#default_value' => variable_get('force_password_change_expire_password', FALSE),
 		'#description' => t('When this box is checked, passwords will be set to expire according to the rules set out below. If this box is un-checked, password expiry will be disabled, and the password expiry options below will be ignored.'),
 	);
 	$form['expiry']['header'] = array
