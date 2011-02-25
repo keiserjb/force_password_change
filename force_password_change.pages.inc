@@ -1,6 +1,5 @@
 <?php
 
-// $Id$
 
 /**
  * This function creates the settings page. It is a callback function for drupal_get_form()
