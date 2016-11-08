@@ -513,8 +513,10 @@ function force_password_change_list($rid)
 	}
 	// Build the table containing the retrieved data
 	$variables['nonpending_users_table'] = theme('table', array('header' => $nonpending_header, 'rows' => $rows)) . theme('pager');
-	// Get the form allowing users to force all members of the role to change their password
-	$variables['force_password_change_form'] = drupal_render(drupal_get_form('force_password_change_single_role', $rid));
+
+    // Get the form allowing users to force all members of the role to change their password
+    $elements = drupal_get_form('force_password_change_single_role', $rid);
+    $variables['force_password_change_form'] = drupal_render($elements);
 
 	// Build the back button. Since this page can be accessed from two separate locations, the back button
 	// will depend on the page the user is coming from.
