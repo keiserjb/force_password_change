@@ -14,9 +14,9 @@ function force_password_change_settings($form, &$form_state)
 	(
 		'#type' => 'checkbox',
 		'#title' => t('Force password change on first-time login'),
-		'#default_value' => variable_get('force_password_change_first_login_change', 0),
+		'#default_value' => variable_get('force_password_change_first_time_login_password_change', 0),
 	);
-	$form['force_password_change_login_or_init'] = array
+	$form['login_or_init'] = array
 	(
 		'#type' => 'radios',
 		'#title' => t('Check for pending password change'),
@@ -238,8 +238,8 @@ function force_password_change_settings_submit($form, &$form_state)
 	$selected_roles = array();
 	// First set some variable defaults
 	variable_set('force_password_change_change_password_url', $form_state['values']['change_password_url']);
-	variable_set('force_password_change_first_login_change', $form_state['values']['first_time_login_password_change']);
-	variable_set('force_password_change_login_or_init', $form_state['values']['force_password_change_login_or_init']);
+	variable_set('force_password_change_first_time_login_password_change', $form_state['values']['first_time_login_password_change']);
+	variable_set('force_password_change_login_or_init', $form_state['values']['login_or_init']);
 	$au = FALSE;
 	foreach($form_state['values']['roles'] as $rid)
 	{
