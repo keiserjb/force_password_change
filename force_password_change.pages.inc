@@ -325,7 +325,9 @@ function force_password_change_settings_submit($form, &$form_state)
 		$multiplier = array(60 * 60, 60 * 60 * 24, 60 * 60 * 24 * 7, 60 * 60 * 24 * 365);
 		$time_period = $expiry['time_quantity'] * $multiplier[$expiry['time_period']];
 		// If the role already exists in the database, and the value has changed,
-		if(isset($form_state['values']['expiry_data'][$rid]) && $time_period != $form_state['values']['expiry_data'][$rid]['expiry'])
+		if(isset($form_state['values']['expiry_data'][$rid])
+		  && ($time_period != $form_state['values']['expiry_data'][$rid]['expiry']
+		  || $expiry['weight']!= $form_state['values']['expiry_data'][$rid]['weight']))
 		{
 			$update_query = db_update('force_password_change_expiry')
 				->fields(array('expiry' => $time_period, 'weight' => $expiry['weight']))
@@ -402,7 +404,7 @@ function force_password_change_list($rid)
 	$pending_query->orderByHeader($pending_header);
 
 	$pending_user_data = $pending_query->execute();
-	
+
 	// Next build the rows of the table, and the stats that will be included for each user shown
 	$rows = array();
 	$force_password_change_installation_date = variable_get('force_password_change_installation_date', 0);
@@ -470,7 +472,7 @@ function force_password_change_list($rid)
 		array('data' => t('Last Password Change'), 'field' => $alias . '.last_password_change'),
 	);
 	$nonpending_query->orderByHeader($nonpending_header);
-	
+
 	$nonpending_user_data = $nonpending_query->execute();
 
 	$rows = array();
