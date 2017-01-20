@@ -301,7 +301,7 @@ function force_password_change_settings_submit($form, &$form_state)
 		}
 		$list .= '</ul>';
 		// Set a message informing the user of the roles that had a forced password change
-		if($form_state['values']['force_password_change_login_or_init'])
+		if($form_state['values']['login_or_init'])
 		{
 			drupal_set_message(t('Users in the following roles will be required to change their password on their next login: !list', array('!list' => $list)), 'status');
 		}
